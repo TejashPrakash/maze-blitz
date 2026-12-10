@@ -3,6 +3,8 @@ import sys
 
 # '#' -> 1 (wall), everything else -> 0 (open)
 TR = bytes(1 if i == 35 else 0 for i in range(256))
+# '#' -> '0', everything else -> '1', for int(row, 2) bit packing
+TR01 = bytes(48 if i == 35 else 49 for i in range(256))
 
 
 def solve(data):
@@ -18,12 +20,51 @@ def solve(data):
         R = int(tok[p])
         C = int(tok[p + 1])
         p += 2
+        if R * C <= 4000000:
+            # Bit-parallel BFS: one big int holds every cell. The row
+            # width C+2 keeps a zero wall column on each side (and zero
+            # wall rows top/bottom), so +/-1 and +/-W shifts cannot wrap
+            # between rows. Row bits are read right-to-left by int(..., 2),
+            # i.e. each row is mirrored; mirroring preserves distances.
+            W = C + 2
+            open_mask = 0
+            start_bit = target_bit = 0
+            for r in range(R):
+                row = tok[p]
+                p += 1
+                pr = r + 1
+                open_mask |= int(row.translate(TR01), 2) << (pr * W + 1)
+                i = row.find(b"S")
+                if i >= 0:
+                    start_bit = 1 << (pr * W + (C - i))
+                i = row.find(b"E")
+                if i >= 0:
+                    target_bit = 1 << (pr * W + (C - i))
+            if not start_bit or not target_bit:
+                out.append(-1)
+                continue
+            unseen = open_mask ^ start_bit
+            frontier = start_bit
+            dist = 0
+            ans = -1
+            while True:
+                frontier = ((frontier << 1) | (frontier >> 1) |
+                            (frontier << W) | (frontier >> W)) & unseen
+                if not frontier:
+                    break
+                dist += 1
+                if frontier & target_bit:
+                    ans = dist
+                    break
+                unseen ^= frontier
+            out.append(ans)
+            continue
+        # Fallback for grids too large to pack cheaply: plain flat-grid
+        # BFS with a wall border, so neighbours need no bounds checks.
         W = C + 2
         size = W * (R + 2)
         if len(visited) < size:
             visited.extend([0] * (size - len(visited)))
-        # Flat grid padded with a wall border (value 1), so neighbours
-        # need no bounds checks.
         grid = bytearray(b"\x01" * size)
         start = target = -1
         for r in range(R):
