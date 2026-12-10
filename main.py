@@ -104,14 +104,16 @@ def solve(data):
 
 def main():
     argv = sys.argv
-    names = [f for f in os.listdir("/input") if f.endswith(".in")] \
-        if os.path.isdir("/input") else []
+    in_dir = os.environ.get("MAKEFUN_INPUT_DIR") or "/input"
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+    names = [f for f in os.listdir(in_dir) if f.endswith(".in")] \
+        if os.path.isdir(in_dir) else []
     if names:
         name = names[0]
-        with open("/input/" + name, "rb") as f:
+        with open(os.path.join(in_dir, name), "rb") as f:
             data = f.read()
-        out_path = "/output/" + name[:-3] + ".out"
-        os.makedirs("/output", exist_ok=True)
+        out_path = os.path.join(out_dir, name[:-3] + ".out")
+        os.makedirs(out_dir, exist_ok=True)
     elif len(argv) > 2:
         with open(argv[1], "rb") as f:
             data = f.read()
